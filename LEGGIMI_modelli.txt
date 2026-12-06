@@ -1,0 +1,16 @@
+PegasoQuiz — configurazione modelli OpenAI
+
+Copia i file di questo pacchetto nella directory sorgenti esistente, mantenendo le cartelle immagini, JSON, copyright_secure e gli altri asset originali.
+Ricompila una sola volta con ./build.sh.
+Per modificare i modelli senza ricompilare:
+  mkdir -p ~/.quiznova
+  cp prompts.toml ~/.quiznova/prompts.toml   # solo se non esiste già
+  open -e ~/.quiznova/prompts.toml
+Se il file personale esiste già, aggiungi soltanto la sezione [openai] riportata sotto, senza sovrascrivere i prompt personalizzati.
+
+[openai]
+quiz_model = "gpt-5.4"
+explain_model = "gpt-4o-mini"
+
+I modelli vengono riletti a ogni richiesta API. Priorità: QUIZNOVA_PROMPT_FILE, file nella home, file distribuito con l’app. Se il primo file esistente è malformato o manca il parametro, si usa il valore predefinito. I prompt di generazione restano caricati all'importazione del modulo.
+La disponibilità e compatibilità di eventuali nuovi modelli con Chat Completions, immagini e parametri esistenti va verificata. Non è stato eseguito un test API reale né una build macOS.

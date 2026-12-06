@@ -1,0 +1,23 @@
+PegasoQuiz — Unisci JSON
+
+Installazione: estrarre il pacchetto nella cartella sorgenti già funzionante,
+sostituendo i file forniti. Conservare images/, JSON/, copyright_secure/ e
+~/.quiznova. Ricompilare con ./build.sh. I file allegati non comprendono gli asset.
+
+Uso: dopo aver caricato un archivio, scegliere Unisci JSON accanto a Genera JSON da errori, selezionare almeno due
+file (Cmd-click su Mac), poi scegliere il nome e la destinazione del risultato.
+Il riepilogo indica i conteggi per file, il totale e le ripetizioni eliminate.
+L'operazione non carica il nuovo archivio né modifica quelli originali.
+
+Controlli: stesso contenitore JSON, stessi campi e tipi (anche annidati) in tutti
+i record; metadati del contenitore identici, se presenti; domande utilizzabili
+dal normalizzatore di PegasoQuiz. Array vuoti o file malformati sono rifiutati.
+La prima occorrenza è mantenuta. Il confronto ignora maiuscole/minuscole,
+spazi multipli e differenze Unicode canoniche; non elimina parafrasi.
+Domande con immagini diverse restano distinte. I riferimenti locali alle immagini
+sono resi assoluti, ma le immagini non vengono copiate. Se due duplicati hanno
+risposte corrette testualmente diverse, la fusione viene interrotta.
+Gli ID Qnnn vengono rinumerati; altri ID ripetuti vengono resi univoci quando
+possibile. Nessuna chiamata a OpenAI o Supabase.
+
+La build macOS e l'interfaccia Qt non sono state eseguite nell'ambiente di test.

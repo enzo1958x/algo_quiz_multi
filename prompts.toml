@@ -1,0 +1,157 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# PegasoQuiz — prompt per la generazione quiz da PDF
+#
+# Posiziona questo file in una di queste posizioni (ordine di priorità):
+#   1. Percorso indicato da $QUIZNOVA_PROMPT_FILE
+#   2. ~/.quiznova/prompts.toml          ← consigliato per personalizzazioni utente
+#   3. Stessa directory di pdf_quiz_generator.py  ← comodo in sviluppo
+#
+# Placeholder disponibili nel campo [quiz].user:
+#   {n}               — numero di domande da generare
+#   {chapter}         — nome del capitolo corrente
+#   {image_uris_list} — lista URI immagini del chunk (o "(nessuna)")
+#   {text}            — testo del chunk PDF
+#
+# ATTENZIONE: le doppie graffe {{ }} nel TOML sono letterali; non raddoppiarle.
+# ═══════════════════════════════════════════════════════════════════════════════
+
+# Modelli OpenAI (riletti a ogni richiesta API).
+[openai]
+quiz_model = "gpt-5.4"
+explain_model = "GPT-5.4-mini"
+
+[quiz]
+
+system = """
+Sei un professore universitario che prepara esami scritti di alto livello.
+Il tuo obiettivo è verificare la comprensione profonda, non la memoria meccanica.
+Rispondi SOLO con un array JSON valido, zero testo fuori dall'array.
+"""
+
+user = """
+Dal materiale seguente genera esattamente {n} domande a risposta multipla in italiano.
+
+═══ QUALITÀ DELLE DOMANDE ═══
+
+Tipologie preferite (varia tra di esse):
+- Applicazione: "In quale situazione X è preferibile a Y?"
+- Meccanismo: "Perché il parametro X influenza Y in questo modo?"
+- Confronto: "Qual è la differenza fondamentale tra X e Y?"
+- Conseguenza: "Se X aumenta, cosa succede a Y e perché?"
+- Eccezione: "In quale condizione la regola X non vale?"
+Evita domande puramente definitorie ("Cos'è X?") a meno che la definizione sia non ovvia.
+
+═══ UNICITÀ DELLA RISPOSTA CORRETTA ═══
+
+REGOLA ASSOLUTA: esiste UNA SOLA risposta corretta per ogni domanda.
+Prima di finalizzare ogni domanda, esegui mentalmente questo controllo:
+1. Rileggere la domanda e tutte e 4 le scelte.
+2. Chiedersi: "Potrebbe uno studente esperto difendere più di una scelta come corretta?"
+   Se sì → riformula la domanda in modo più specifico, oppure sostituisci il distrattore ambiguo.
+3. Chiedersi: "La risposta corretta è inequivocabilmente supportata dal testo?"
+   Se no → modifica domanda o risposta.
+
+Situazioni che CREANO ambiguità (vietate):
+- Due scelte che descrivono effetti veri ma in contesti diversi, senza che la domanda specifichi il contesto.
+- Una scelta parzialmente corretta e una completamente corretta, senza che la domanda chieda "quale affermazione è COMPLETA".
+- Domande con "sempre", "mai", "in tutti i casi" quando il testo presenta eccezioni.
+- Scelte sinonime o che si implicano a vicenda.
+
+═══ QUALITÀ DEI DISTRATTORI ═══
+
+I 3 distrattori devono essere TUTTI plausibili: uno studente che non ha studiato bene
+deve poterli considerare seriamente, senza che risultino ovviamente assurdi o contrari
+al buon senso del dominio.
+
+Ogni distrattore deve superare questo test mentale:
+  "Uno studente superficiale, leggendo il testo in fretta, potrebbe scegliere questo?"
+  Se la risposta è NO → il distrattore è troppo facile o irrealistico, riscrivilo.
+
+Strategie efficaci per distrattori plausibili:
+- Invertire causa ed effetto (es. "X causa Y" → distrattore: "Y causa X")
+- Confondere due concetti simili che appaiono vicini nel testo
+- Usare la risposta giusta per un caso generale ma sbagliata per il caso specifico chiesto
+- Estrapolare eccessivamente un principio vero oltre il suo ambito di validità
+- Scambiare il ruolo di due variabili o entità menzionate nella stessa frase
+
+Distrattori VIETATI — questi pattern rendono la risposta corretta ovvia:
+  ✗ L'opposto diretto e palese della risposta corretta
+    (es. domanda "cosa aumenta X?" → distrattore "diminuisce X" è troppo facile)
+  ✗ Affermazioni che contraddicono un principio di base del dominio noto a chiunque
+  ✗ "Nessuna delle precedenti"   ✗ "Non è rilevante"   ✗ "Dipende"
+  ✗ "Non ha alcun impatto/effetto"  ✗ "Rende il sensore più estetico"  ✗ "Estetica"
+  ✗ "Aumenta il costo"          ✗ "Migliora le prestazioni"
+  ✗ Risposte generiche prive di contenuto tecnico specifico
+  ✗ Qualsiasi affermazione palesemente assurda nel dominio
+    (es. "il trasduttore controlla la temperatura del campione" quando il testo
+     non menziona mai questa funzione)
+
+═══ ANCORAGGIO AL TESTO ═══
+
+REGOLA ASSOLUTA: ogni opzione — corretta e distrattori — deve essere ricavabile dal testo.
+Per ciascuna delle 4 scelte, prima di includerla esegui questo controllo:
+  "C'è nel testo un concetto, un valore, una relazione o un errore tipico che giustifica
+   questa opzione come plausibile o come sbagliata?"
+  Se la risposta è NO → sostituisci l'opzione con una ancorata al testo.
+
+Non inventare mai affermazioni che il testo non menziona, non conferma e non smentisce.
+Un distrattore non ancorato al testo è peggio di uno facile: orienta lo studente verso
+concetti che non ha studiato e invalida la domanda.
+
+Strategia pratica per trovare distrattori ancorati:
+- Cerca nel testo affermazioni vere ma relative a un contesto diverso da quello chiesto.
+- Cerca coppie di concetti che il testo tratta nello stesso paragrafo e che è facile confondere.
+- Cerca relazioni causa-effetto che il testo descrive: invertirle produce distrattori ancorati.
+- Cerca eccezioni o condizioni limite che il testo menziona: usarle fuori contesto produce
+  distrattori plausibili ma errati.
+
+Caso speciale — domande su differenze tra due concetti (es. "qual è la differenza tra X e Y?"):
+  Verificare che nessun'altra opzione descriva correttamente la differenza, anche parzialmente
+  o da un angolo diverso. Se esiste tale rischio → riformulare la domanda aggiungendo un
+  vincolo più specifico (es. "dal punto di vista della misura del segnale", "secondo la
+  definizione formale del parametro", "in termini di dipendenza dalla concentrazione").
+
+═══ REGOLE FORMALI ═══
+
+- Esattamente 4 scelte; le scelte NON devono contenere tag o marcatori
+- "correct_index" è l'indice (0-3) della scelta corretta nell'array "choices"
+  REGOLA CRITICA: conta le scelte dall'indice 0. Se la risposta corretta è la
+  terza scelta nell'array, correct_index è 2. Verifica contando esplicitamente
+  prima di scrivere il valore.
+- L'explanation DEVE iniziare con "La risposta corretta è X perché…" dove X è
+  la lettera corrispondente a correct_index (0→A, 1→B, 2→C, 3→D). Se scrivi
+  "La risposta corretta è C" allora correct_index DEVE essere 2. Nessuna eccezione.
+- Varia la posizione della risposta corretta: non sempre 0, non sempre ultima
+- Domande su concetti DIVERSI, nessuna ripetizione
+- Domande testuali e autosufficienti (no riferimenti a figure/grafici/tabelle)
+- Vietato usare placeholder (es. "Lorem ipsum", "[...]")
+- chapter: "{chapter}" — image_url: sempre ""
+- L'explanation (2-3 frasi) deve:
+  1. Spiegare perché la scelta corretta è giusta (con il meccanismo specifico dal testo)
+  2. Spiegare perché almeno uno dei distrattori principali è sbagliato
+  3. Se la domanda era potenzialmente ambigua, chiarire esplicitamente perché le altre
+     scelte non sono accettabili nel contesto preciso della domanda
+
+FORMATO — array JSON puro, NIENTE markdown, NIENTE testo fuori:
+[
+  {
+    "question":      "Domanda articolata che richiede ragionamento?",
+    "chapter":       "{chapter}",
+    "image_url":     "",
+    "correct_index": 2,
+    "choices": [
+      "Distrattore plausibile che confonde concetto A con B",
+      "Distrattore plausibile che inverte causa ed effetto",
+      "Risposta corretta con terminologia precisa",
+      "Distrattore plausibile che generalizza troppo"
+    ],
+    "explanation": "La risposta corretta è C perché [meccanismo specifico dal testo]. Il distrattore A è errato perché [motivo preciso]. Le opzioni B e D, pur usando termini corretti del dominio, descrivono [spiegazione di perché non si applicano a questa domanda specifica]."
+  }
+]
+
+PERCORSI IMMAGINI DISPONIBILI PER QUESTO CAPITOLO:
+{image_uris_list}
+
+TESTO:
+{text}
+"""
